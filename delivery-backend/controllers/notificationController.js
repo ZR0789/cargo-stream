@@ -190,6 +190,42 @@ exports.notifyDispatcherAssigned = async (booking, dispatcher) => {
     console.error('Notify dispatcher assigned error:', err);
   }
 };
+
+// Create notification for booking status update
+exports.notifyStatusUpdate = async (booking, oldStatus, newStatus) => {
+  try {
+    const bookingIdStr = booking._id.toString();
+
+    // Notify customer about the status change
+    const customerNotif = await this.createNotification(
+      booking.customer,
+      'Delivery Status Updated',
+      `Your delivery status has been updated from ${oldStatus} to ${newStatus}. Booking ID: ${bookingIdStr.slice(-6)}`,
+      'status_updated',
+      booking._id,
+      'medium'
+    );
+    console.log('Customer status update notification created:', customerNotif);
+
+    // If delivered, also notify admins
+    if (newStatus === 'Delivered') {
+      const adminUsers = await User.find({ role: 'Admin' });
+      for (const admin of adminUsers) {
+        const adminNotif = await this.createNotification(
+          admin._id,
+          'Delivery Completed',
+          `Delivery completed for booking ${bookingIdStr.slice(-6)}`,
+          'delivery_completed',
+          booking._id,
+          'medium'
+        );
+        console.log('Admin delivery-completed notification created:', adminNotif);
+      }
+    }
+  } catch (err) {
+    console.error('Notify status update error:', err);
+  }
+};
 // Delete a notification
 exports.deleteNotification = async (req, res) => {
   try {
